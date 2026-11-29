@@ -2,7 +2,7 @@
   <div
     class="note-card" :data-card-id="card.id"
     :class="{ selected, editing, linking, ink: ink === 'light', colored: !!card.color }"
-    :style="{ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, background: card.color || undefined }"
+    :style="{ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, background: card.color || undefined, '--card-bg': card.color || 'var(--surface)' }"
     @pointerdown="$emit('press', $event)"
   >
     <header class="card-head" @pointerdown="startMove">
@@ -416,6 +416,8 @@ const buttons = computed(() => {
 .card-body :deep(th), .card-body :deep(td) { border: 1px solid rgba(127, 127, 127, 0.22); padding: 0.25rem 0.45rem; vertical-align: top; text-align: left; overflow-wrap: anywhere; position: relative; }
 .card-body :deep(th) { font-weight: 700; background: rgba(127, 127, 127, 0.2); }
 .card-body :deep(tr:nth-child(even) td) { background: rgba(127, 127, 127, 0.09); }
+/* A section: a header cell across the whole row, after the first row; a gap above it, in the card's colour. */
+.card-body :deep(tr:not(:first-child) > th[colspan]:only-child) { border-top: 0.75rem solid var(--card-bg, var(--surface)); }
 .card-body :deep(th p), .card-body :deep(td p) { margin: 0; }
 .card-body :deep(.selectedCell)::after { content: ''; position: absolute; inset: 0; background: rgba(127, 127, 127, 0.18); pointer-events: none; }
 .card-body :deep(.jot-image) { position: relative; display: inline-block; max-width: 100%; }
