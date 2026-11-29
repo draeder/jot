@@ -30,6 +30,10 @@
     <div v-if="editing && editor" class="format" role="toolbar" aria-label="Formatting" @pointerdown.stop @mousedown.prevent>
       <button v-for="b in buttons" :key="b.label" class="fmt" :class="{ on: b.on?.() }" :title="b.label" :aria-label="b.label" :aria-pressed="b.on ? !!b.on() : undefined" @click="b.run()" v-html="b.face" />
       <span v-if="uploading" class="fmt-note">Adding picture…</span>
+      <template v-if="inTable">
+        <span class="fmt-sep" aria-hidden="true" />
+        <button v-for="b in tableButtons" :key="b.label" class="fmt" :title="b.label" :aria-label="b.label" @click="b.run()" v-html="b.face" />
+      </template>
     </div>
 
     <div class="card-body note" @pointerdown.stop="onBodyPress" @dblclick.stop>
@@ -48,6 +52,7 @@ import StarterKit from '@tiptap/starter-kit'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Placeholder } from '@tiptap/extensions'
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
+import { TableKit } from '@tiptap/extension-table'
 import { common, createLowlight } from 'lowlight'
 import { AllSelection, Selection, TextSelection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
@@ -183,6 +188,8 @@ const editor = useEditor({
     // caret has just gone to, and the caret is lost.
     Placeholder.configure({ placeholder: 'Write your note…', showOnlyWhenEditable: false, showOnlyCurrent: false }),
     JotImage,
+    // Tables: a header row, then rows; Tab goes to the next cell (and adds a row at the end).
+    TableKit.configure({ table: { resizable: false } }),
   ],
   editorProps: {
     // ⌘A or Ctrl+A: all of the note, and again, none (the caret back where it was).
@@ -303,6 +310,21 @@ onBeforeUnmount(() => { if (editing.value) saveNow() })
 
 // ---------- the formatting buttons
 
+/** The caret is in a table: its own buttons show (rows, columns, the table itself). */
+const inTable = computed(() => !!editor.value?.isActive('table'))
+const tableButtons = computed(() => {
+  const e = editor.value
+  if (!e) return []
+  const grid = (extra: string) => `<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z${extra}"/></svg>`
+  return [
+    { label: 'Add a row below', face: grid('M4 12h16M12 15v4M10 17h4'), run: () => chain().addRowAfter().run() },
+    { label: 'Add a column to the right', face: grid('M12 5v14M15 12h4M17 10v4'), run: () => chain().addColumnAfter().run() },
+    { label: 'Delete this row', face: grid('M4 12h16M9 17h6'), run: () => chain().deleteRow().run() },
+    { label: 'Delete this column', face: grid('M12 5v14M17 9v6'), run: () => chain().deleteColumn().run() },
+    { label: 'Delete the table', face: '<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM9 9l6 6M15 9l-6 6"/></svg>', run: () => chain().deleteTable().run() },
+  ]
+})
+
 const pickImage = () => {
   const input = document.createElement('input')
   input.type = 'file'
@@ -327,6 +349,7 @@ const buttons = computed(() => {
     { label: 'Numbered list', face: '1.', on: () => e.isActive('orderedList'), run: () => chain().toggleOrderedList().run() },
     { label: 'Checklist', face: '☑', on: () => e.isActive('taskList'), run: () => chain().toggleTaskList().run() },
     { label: 'Quote', face: '❝', on: () => e.isActive('blockquote'), run: () => chain().toggleBlockquote().run() },
+    { label: 'Table', face: '<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14"/></svg>', on: () => e.isActive('table'), run: () => (e.isActive('table') ? undefined : chain().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run()) },
     { label: 'Picture', face: '<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01"/></svg>', run: pickImage },
     { label: 'Undo', face: '↶', run: () => chain().undo().run() },
     { label: 'Redo', face: '↷', run: () => chain().redo().run() },
@@ -374,6 +397,7 @@ const buttons = computed(() => {
 .fmt.on { background: rgba(127, 127, 127, 0.28); }
 .fmt :deep(svg) { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .fmt :deep(code) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; font-weight: 700; }
+.fmt-sep { width: 1px; align-self: stretch; margin: 4px 3px; background: rgba(127, 127, 127, 0.3); }
 .fmt-note { font-size: 0.75rem; align-self: center; padding: 0 0.4rem; opacity: 0.8; }
 
 .card-body { flex: 1; min-height: 0; overflow: auto; padding: 0.7rem 0.9rem 1rem; cursor: text; }
@@ -385,6 +409,13 @@ const buttons = computed(() => {
 .resize { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 55%, currentColor 56%, currentColor 62%, transparent 63%, transparent 72%, currentColor 73%, currentColor 79%, transparent 80%); opacity: 0.35; border-bottom-right-radius: 10px; }
 .resize:hover { opacity: 0.7; }
 
+/* Tables: as wide as the card, a long cell wrapping rather than widening it; the header row a little darker. */
+.card-body :deep(.tableWrapper) { overflow-x: auto; }
+.card-body :deep(table) { border-collapse: collapse; width: 100%; margin: 0.4rem 0; table-layout: auto; }
+.card-body :deep(th), .card-body :deep(td) { border: 1px solid rgba(127, 127, 127, 0.35); padding: 0.25rem 0.45rem; vertical-align: top; text-align: left; overflow-wrap: anywhere; position: relative; }
+.card-body :deep(th) { font-weight: 700; background: rgba(127, 127, 127, 0.12); }
+.card-body :deep(th p), .card-body :deep(td p) { margin: 0; }
+.card-body :deep(.selectedCell)::after { content: ''; position: absolute; inset: 0; background: rgba(127, 127, 127, 0.18); pointer-events: none; }
 .card-body :deep(.jot-image) { position: relative; display: inline-block; max-width: 100%; }
 .card-body :deep(.jot-image img) { min-height: 24px; background: rgba(127, 127, 127, 0.12); }
 .card-body :deep(.jot-image-note) { position: absolute; left: 0.5rem; top: 0.4rem; font-size: 0.75rem; opacity: 0.75; }
