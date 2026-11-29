@@ -44,6 +44,8 @@ export interface Card {
   h: number
   /** A background colour (#rrggbb), or none: the paper's. */
   color?: string
+  /** Auto height: the card grows (and shrinks) with what is in it, instead of keeping the height it was given. */
+  grow?: boolean
   at: number
   /** Taken from the room, or sent to it: once it has been, missing from the room means deleted there. */
   synced?: boolean
@@ -97,7 +99,7 @@ export const validColor = (v: unknown): v is string => typeof v === 'string' && 
 
 /** A card as a room keeps it (no `ws`, no `synced`: the room is the workspace). */
 export function cardRecord(card: Card): Record<string, unknown> {
-  return { title: card.title, content: card.content, x: card.x, y: card.y, w: card.w, h: card.h, ...(card.color ? { color: card.color } : {}), at: card.at }
+  return { title: card.title, content: card.content, x: card.x, y: card.y, w: card.w, h: card.h, ...(card.color ? { color: card.color } : {}), ...(card.grow ? { grow: true } : {}), at: card.at }
 }
 
 export function linkRecord(link: Link): Record<string, unknown> {
@@ -117,6 +119,7 @@ export function parseCard(ws: string, key: string, value: unknown, now = Date.no
     x: num(v.x, 0), y: num(v.y, 0),
     w: num(v.w, CARD_W, MIN_W, 4000), h: num(v.h, CARD_H, MIN_H, 4000),
     ...(validColor(v.color) ? { color: v.color.toLowerCase() } : {}),
+    ...(v.grow === true ? { grow: true } : {}),
     at: time(v.at, now),
   }
 }

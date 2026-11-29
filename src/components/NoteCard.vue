@@ -1,11 +1,11 @@
 <template>
   <div
     class="note-card" :data-card-id="card.id"
-    :class="{ selected, editing, linking, ink: ink === 'light', colored: !!card.color }"
-    :style="{ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, background: card.color || undefined, '--card-bg': card.color || 'var(--surface)' }"
+    :class="{ selected, editing, linking, ink: ink === 'light', colored: !!card.color, grow: !!card.grow }"
+    :style="{ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${shownH}px`, background: card.color || undefined, '--card-bg': card.color || 'var(--surface)' }"
     @pointerdown="$emit('press', $event)"
   >
-    <header class="card-head" @pointerdown="startMove">
+    <header ref="head" class="card-head" @pointerdown="startMove">
       <!-- The box is as wide as what is in it: a hidden copy of the text sizes it. -->
       <span v-if="naming" class="title-fit" :data-text="title">
         <input
@@ -15,6 +15,10 @@
       </span>
       <h3 v-else class="title" :class="{ renamable: canEdit }" :title="canEdit ? 'Click to rename' : undefined" @pointerdown="titlePress = [$event.clientX, $event.clientY]" @pointerup="onTitleClick" @dblclick.stop>{{ card.title || 'Untitled' }}</h3>
       <div v-if="canEdit" class="head-tools" @pointerdown.stop>
+        <label class="grow-toggle" title="Auto height: the card grows with what is in it">
+          <input type="checkbox" :checked="!!card.grow" data-testid="auto-height" @change="setGrow(($event.target as HTMLInputElement).checked)" />
+          <span>Auto height</span>
+        </label>
         <button class="tool" title="Card colour" aria-label="Card colour" :aria-expanded="picking" @click="picking = !picking"><Icon name="palette" /></button>
         <button class="tool" title="Delete card" aria-label="Delete card" @click="$emit('delete')"><Icon name="trash" /></button>
       </div>
@@ -27,7 +31,7 @@
       </div>
     </header>
 
-    <div v-if="editing && editor" class="format" role="toolbar" aria-label="Formatting" @pointerdown.stop @mousedown.prevent>
+    <div v-if="editing && editor" ref="formatBar" class="format" role="toolbar" aria-label="Formatting" @pointerdown.stop @mousedown.prevent>
       <button v-for="b in buttons" :key="b.label" class="fmt" :class="{ on: b.on?.() }" :title="b.label" :aria-label="b.label" :aria-pressed="b.on ? !!b.on() : undefined" @click="b.run()" v-html="b.face" />
       <span v-if="uploading" class="fmt-note">Adding picture…</span>
       <template v-if="inTable">
@@ -36,7 +40,7 @@
       </template>
     </div>
 
-    <div class="card-body note" @pointerdown.stop="onBodyPress" @dblclick.stop>
+    <div ref="body" class="card-body note" @pointerdown.stop="onBodyPress" @dblclick.stop>
       <EditorContent :editor="editor" />
     </div>
     <p v-if="error" class="card-error" role="alert">{{ error }}</p>
@@ -59,7 +63,7 @@ import type { EditorView } from '@tiptap/pm/view'
 import Icon from './Icon.vue'
 import { JotImage } from '@/lib/jot-image'
 import { addImage } from '@/lib/images'
-import { MAX_CONTENT, MAX_TITLE, inkOn, type Card } from '@/lib/model'
+import { MAX_CONTENT, MAX_TITLE, MIN_H, inkOn, type Card } from '@/lib/model'
 
 const props = defineProps<{
   card: Card
@@ -118,6 +122,45 @@ const saveTitle = () => {
 }
 const setColor = (c: string | undefined) => { picking.value = false; emit('change', { color: c?.toLowerCase() }) }
 
+// ---------- auto height
+
+const head = ref<HTMLElement | null>(null)
+const formatBar = ref<HTMLElement | null>(null)
+const body = ref<HTMLElement | null>(null)
+/** The card's height with everything in it showing (its title bar, the formatting bar while open, the note). */
+const natural = ref(0)
+const measure = () => {
+  const b = body.value
+  const note = b?.querySelector('.ProseMirror') as HTMLElement | null
+  if (!b || !note) return
+  const pad = parseFloat(getComputedStyle(b).paddingTop) + parseFloat(getComputedStyle(b).paddingBottom)
+  // Unscaled (the canvas zooms with a transform; offsetHeight is in the card's own pixels).
+  natural.value = Math.ceil((head.value?.offsetHeight ?? 0) + (formatBar.value?.offsetHeight ?? 0) + note.scrollHeight + pad + 2)
+}
+/** The height it is drawn at: its own, or (auto height) what fits what is in it. */
+const shownH = computed(() => (props.card.grow && natural.value ? Math.max(MIN_H, natural.value) : props.h))
+/** The height to keep with the card (auto height: what fits), saved with its note so other views lay it out too. */
+const fitted = (): Partial<Card> => {
+  if (!props.card.grow || !natural.value) return {}
+  const h = Math.max(MIN_H, natural.value)
+  return Math.abs(h - props.card.h) > 2 ? { h } : {}
+}
+const setGrow = (on: boolean) => {
+  measure()
+  emit('change', on ? { grow: true, ...(natural.value ? { h: Math.max(MIN_H, natural.value) } : {}) } : { grow: undefined })
+}
+// Measured again whenever the note, the title bar or the formatting bar changes size: no timer.
+let sizes: ResizeObserver | null = null
+const watchSizes = () => {
+  sizes?.disconnect()
+  if (!props.card.grow || typeof ResizeObserver === 'undefined') return
+  sizes = new ResizeObserver(() => measure())
+  const note = body.value?.querySelector('.ProseMirror')
+  for (const el of [head.value, formatBar.value, note]) if (el) sizes.observe(el)
+  measure()
+}
+
+
 // ---------- the note
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null
@@ -133,7 +176,8 @@ const saveNow = (): boolean => {
   if (content === props.card.content) return false
   if (content.length > MAX_CONTENT) { error.value = 'This note is too long to keep: make it shorter, or split it into another card.'; return false }
   error.value = ''
-  emit('change', { content })
+  // Auto height: the height that fits goes with the note (one change, one undo step).
+  emit('change', { content, ...fitted() })
   return true
 }
 // Written as it is typed (a moment after each pause), so the people it is shared with see it.
@@ -305,6 +349,10 @@ watch(() => props.selected, (on) => { if (!on) { stopEditing(); picking.value = 
 watch(() => props.canEdit, (can) => { if (!can) stopEditing() })
 defineExpose({ stopEditing, startEditing, selectNote })
 
+// After the editor exists (the watcher looks at it at once).
+watch([() => props.card.grow, formatBar, () => editor.value], () => nextTick(watchSizes), { immediate: true })
+onBeforeUnmount(() => sizes?.disconnect())
+
 // What was being written is kept (useEditor destroys the editor itself).
 onBeforeUnmount(() => { if (editing.value) saveNow() })
 
@@ -381,6 +429,9 @@ const buttons = computed(() => {
 .title-input { width: 100%; border-color: var(--sheen); }
 .head-tools { margin-left: auto; display: flex; gap: 0.1rem; opacity: 0; transition: opacity 0.12s; }
 .note-card:hover .head-tools, .note-card.selected .head-tools, .head-tools:focus-within { opacity: 1; }
+.grow-toggle { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.75rem; font-weight: 600; white-space: nowrap; padding: 0 0.35rem; opacity: 0.8; cursor: pointer; }
+.grow-toggle:hover { opacity: 1; }
+.grow-toggle input { margin: 0; accent-color: var(--sheen); }
 .tool { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius); color: inherit; opacity: 0.75; }
 .tool:hover { opacity: 1; background: rgba(127, 127, 127, 0.16); }
 
@@ -403,6 +454,8 @@ const buttons = computed(() => {
 .card-body { flex: 1; min-height: 0; overflow: auto; padding: 0.7rem 0.9rem 1rem; cursor: text; }
 .note-card.linking .card-body { cursor: crosshair; }
 .card-body :deep(.ProseMirror) { min-height: 100%; }
+/* Auto height: the note is as tall as what is in it, so the card can shrink back as well as grow. */
+.note-card.grow .card-body :deep(.ProseMirror) { min-height: 1.5em; }
 .card-body :deep(.ProseMirror[contenteditable='false']) { cursor: default; }
 .card-error { font-size: 0.78rem; color: var(--stop); padding: 0.3rem 0.8rem; background: var(--stop-wash); }
 
