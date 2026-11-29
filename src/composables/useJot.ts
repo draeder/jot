@@ -701,6 +701,15 @@ export async function openInvite(invite: Invite): Promise<void> {
       await saveWorkspace({ ...here, role: 'editor', secret: invite.secret, view: undefined, at: Date.now() })
       await stopSession(here.id); startSession(here.id)
     }
+    // A new edit link (its owner reset it): the workspace's new room, and none of the old room's cards here
+    // (the old room was emptied, and they come back from the new one).
+    else if (invite.kind === 'join' && here.role === 'editor' && here.secret !== invite.secret) {
+      await stopSession(here.id)
+      await dropCards(here.id, (await local.cards(here.id)).map((c) => c.id))
+      await dropLinks(here.id, (await local.links(here.id)).map((l) => l.id))
+      await saveWorkspace({ ...here, secret: invite.secret, nameAt: 0, at: Date.now() })
+      startSession(here.id)
+    }
     // A read-only link to a copy published again (a new key, or by someone else): that copy, not the one
     // kept from an older link (emptied when it stopped being published), and none of the old copy's cards.
     if (invite.kind === 'view' && here.role === 'viewer' && (here.view?.secret !== invite.secret || here.view?.pub !== invite.pub)) {
