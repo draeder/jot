@@ -60,7 +60,7 @@
 
       <div v-if="!cards.length && loaded" class="empty">
         <p v-if="editable">An empty workspace. <button class="btn btn-go" @click="addAtView">Add a card</button><br /><span class="hint">or double-click anywhere</span></p>
-        <p v-else class="hint">{{ state === 'syncing' ? 'Loading this workspace…' : 'Nothing here yet.' }}</p>
+        <p v-else class="hint">{{ state === 'syncing' ? 'Loading this workspace…' : state === 'offline' ? 'Can’t reach the storage servers yet: this workspace shows once they answer.' : 'Nothing here yet.' }}</p>
       </div>
 
       <button v-for="d in offscreen" :key="d" class="edge" :class="`edge-${d}`" :title="`Cards ${d === 'up' ? 'above' : d === 'down' ? 'below' : `to the ${d}`}`" :aria-label="`Go to the cards ${d === 'up' ? 'above' : d === 'down' ? 'below' : `to the ${d}`}`" @pointerdown.stop @click="goTo(d)">
