@@ -374,12 +374,24 @@ class Session {
     for (const key of there) if (!want.has(key)) await mirror.delete('public', key).catch(() => {})
   }
 
-  /** Everything in the published copy, deleted (unpublishing). */
+  /**
+   * The published copy taken down (unpublishing): erased from the storage servers, nothing kept there or
+   * here, and the pages reading it drop it. A server too old to erase gets each record deleted instead.
+   */
   async unpublish(): Promise<void> {
+    if (!this.mirror) await this.openMirror().catch(() => {})
     const mirror = this.mirror
     if (!mirror) return
-    for (const r of await mirror.list('public').catch(() => [])) await mirror.delete('public', r.key).catch(() => {})
+    const erased = await (mirror as Room & { eraseFromServers?: () => Promise<number | null> }).eraseFromServers?.().catch(() => null)
+    if (erased == null) {
+      for (const r of await mirror.list('public').catch(() => [])) await mirror.delete('public', r.key).catch(() => {})
+    } else if (this.viewName) {
+      // The pages reading it now, told at once (the servers tell those watching the room too).
+      for (const r of await mirror.list('public').catch(() => [])) void this.tell(this.viewName, r.key, null)
+    }
     await mirror.close().catch(() => {})
+    // Its copy kept in this browser, too.
+    if (this.viewName) { try { indexedDB.deleteDatabase(`peerpigeon-storage-v1:${this.viewName}`) } catch { /* none kept */ } }
     this.mirror = null
   }
 
