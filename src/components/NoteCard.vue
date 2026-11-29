@@ -409,11 +409,13 @@ const buttons = computed(() => {
 .resize { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 55%, currentColor 56%, currentColor 62%, transparent 63%, transparent 72%, currentColor 73%, currentColor 79%, transparent 80%); opacity: 0.35; border-bottom-right-radius: 10px; }
 .resize:hover { opacity: 0.7; }
 
-/* Tables: as wide as the card, a long cell wrapping rather than widening it; the header row a little darker. */
+/* Tables: as wide as the card, a long cell wrapping rather than widening it; the header row darker, and the
+   rows striped (every other one a little darker), in a grey that suits any card colour, light or dark. */
 .card-body :deep(.tableWrapper) { overflow-x: auto; }
 .card-body :deep(table) { border-collapse: collapse; width: 100%; margin: 0.4rem 0; table-layout: auto; }
-.card-body :deep(th), .card-body :deep(td) { border: 1px solid rgba(127, 127, 127, 0.35); padding: 0.25rem 0.45rem; vertical-align: top; text-align: left; overflow-wrap: anywhere; position: relative; }
-.card-body :deep(th) { font-weight: 700; background: rgba(127, 127, 127, 0.12); }
+.card-body :deep(th), .card-body :deep(td) { border: 1px solid rgba(127, 127, 127, 0.22); padding: 0.25rem 0.45rem; vertical-align: top; text-align: left; overflow-wrap: anywhere; position: relative; }
+.card-body :deep(th) { font-weight: 700; background: rgba(127, 127, 127, 0.2); }
+.card-body :deep(tr:nth-child(even) td) { background: rgba(127, 127, 127, 0.09); }
 .card-body :deep(th p), .card-body :deep(td p) { margin: 0; }
 .card-body :deep(.selectedCell)::after { content: ''; position: absolute; inset: 0; background: rgba(127, 127, 127, 0.18); pointer-events: none; }
 .card-body :deep(.jot-image) { position: relative; display: inline-block; max-width: 100%; }
