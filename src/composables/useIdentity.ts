@@ -4,18 +4,18 @@
  * accounts as PigeonChess, PigeonFeed and the console) brings a person's workspaces to every device.
  *
  * Accounts are signed records (pigeonidp/records): name, public keys, and the private keys sealed with
- * the password. The relay this page is on keeps them (a local freertc relay is a PigeonIdP server) and so
- * does the mesh; a relay keeps a name for the key that registered it first. Accounts are post-quantum
+ * the password. The mesh's storage servers keep them (pigeonidp/accounts), not relays: a name belongs to
+ * the key that claimed it first, and any app finds any account. Accounts are post-quantum
  * (version 2 records, unsea 3); an older one is moved over at its next login.
  */
 import { computed, ref, shallowRef } from 'vue'
 import * as unsea from 'unsea'
-import { aliasKey, createAccountRecord, isPostQuantumRecord, openAccountRecord, upgradeAccountRecord, validAlias, verifyAccountRecord, type AccountRecord } from 'pigeonidp/records'
-import { browserKeys, publicGet, publicPut, relayRequest, signAs, type Keys } from './useMesh'
+import { createAccountRecord, isPostQuantumRecord, openAccountRecord, upgradeAccountRecord, validAlias, type AccountRecord } from 'pigeonidp/records'
+import { createAccountStore } from 'pigeonidp/accounts'
+import { browserKeys, openRoom, signAs, type Keys } from './useMesh'
 
 /** PigeonChess's namespace: an account made there signs in here, and a name is one person on both. */
 const NAMESPACE = 'pigeon-chess'
-const meshKey = (alias: string) => `account:${aliasKey(alias)}:${NAMESPACE}`
 
 // Staying signed in on this device until logging out: the account's keys, encrypted with an AES key kept
 // in IndexedDB beside them. On a secure page (https, localhost) that key is the browser's own and will not
@@ -75,27 +75,18 @@ const keys = computed<Keys | null>(() => account.value?.keys ?? browser.value)
 const signer = computed<string | null>(() => keys.value?.pub ?? null)
 const ready = ref(false)
 
-const askRelay = async (body: Record<string, unknown>) => {
-  try {
-    const answer = await relayRequest(body)
-    return answer?.error === 'unsupported' ? null : answer
-  } catch { return null } // not on a relay, or one too old to answer
+// Accounts live on the storage servers (pigeonidp/accounts), not on relays: any app finds any account,
+// whatever relay it is on, and a name belongs to the key that claimed it first.
+const accounts = createAccountStore({ open: (room: string, options: { owner?: string; signingKeys?: { pub: string; priv: string } | null }) => openRoom(room, options) })
+
+/** Keep a record on the storage servers (with the account's keys, newer versions too). 'taken': the name is another key's. */
+async function publishRecord(record: AccountRecord, k: Keys | null = null): Promise<'ok' | 'taken'> {
+  return accounts.publish(record, k)
 }
 
-/** Put a record wherever accounts are kept. 'taken': the relay has the name for another key. */
-async function publishRecord(record: AccountRecord): Promise<'ok' | 'taken'> {
-  const answer = await askRelay({ action: 'idp-put', record })
-  if (answer?.ok === false && answer.error === 'taken') return 'taken'
-  await publicPut(meshKey(record.alias), record).catch(() => {})
-  return 'ok'
-}
-
-/** The verified record for a name: from the relay first, then the mesh. */
+/** The verified record for a name, from the storage servers. waitMs: keep asking that long. */
 async function findRecord(alias: string, waitMs = 0): Promise<AccountRecord | null> {
-  const answer = await askRelay({ action: 'idp-get', namespace: NAMESPACE, alias })
-  if (answer?.record && await verifyAccountRecord(answer.record)) return answer.record
-  const record = await publicGet(meshKey(alias), { waitMs }).catch(() => null)
-  return record && await verifyAccountRecord(record) && aliasKey(record.alias) === aliasKey(alias) ? record : null
+  return accounts.find(NAMESPACE, alias, { waitMs })
 }
 
 const coded = (message: string, code: string) => Object.assign(new Error(message), { code })
@@ -128,7 +119,7 @@ export async function createAccount(alias: string, password: string): Promise<vo
   if (await findRecord(alias, 1000)) throw coded('That name is already taken', 'name-taken')
   const k = await unsea.generateRandomPair() as Keys // with post-quantum keys
   const record = await createAccountRecord({ alias, namespace: NAMESPACE, keys: k, password })
-  if (await publishRecord(record) === 'taken') throw coded('That name is already taken', 'name-taken')
+  if (await publishRecord(record, k) === 'taken') throw coded('That name is already taken', 'name-taken')
   await unsea.saveKeys(alias, k, password).catch(() => {})
   signIn(alias, k)
 }
@@ -140,7 +131,7 @@ export async function logIn(alias: string, password: string): Promise<void> {
   const had = k
   let record: AccountRecord | null = null
   if (!k) {
-    // Another device's account: the signed record from the relay or the mesh. Right after the page opens
+    // Another device's account: the signed record from the storage servers. Right after the page opens
     // the links that hold it may still be forming.
     record = await findRecord(alias, 15000)
     if (!record) throw coded('Account not found', 'not-found')
@@ -156,12 +147,12 @@ export async function logIn(alias: string, password: string): Promise<void> {
         const upgraded = await upgradeAccountRecord(record, password)
         k = upgraded.keys as Keys
         record = upgraded.record
-        await publishRecord(record)
+        await publishRecord(record, k)
       }
     } else if (!record) {
-      // An account kept only on this device: given to the relay and the mesh now, post-quantum.
+      // An account kept only on this device: given to the storage servers now, post-quantum.
       if (!unsea.hasPostQuantumKeys(k)) k = unsea.upgradePair(k) as Keys
-      await publishRecord(await createAccountRecord({ alias, namespace: NAMESPACE, keys: k, password }))
+      await publishRecord(await createAccountRecord({ alias, namespace: NAMESPACE, keys: k, password }), k)
     }
   } catch (error) {
     console.warn('Could not bring the account up to date:', error)

@@ -36,3 +36,18 @@ declare module 'pigeonidp/records' {
   export function verifyAccountRecord(record: unknown): Promise<boolean>
   export function isPostQuantumRecord(record: AccountRecord): boolean
 }
+
+declare module 'pigeonidp/accounts' {
+  import type { KeyPair } from 'unsea'
+  import type { AccountRecord } from 'pigeonidp/records'
+  export interface AccountRoom {
+    retrieve(space: string, key: string, options?: { timeoutMs?: number }): Promise<{ value: unknown } | null>
+    put(space: string, key: string, value: unknown, options?: { waitForServers?: boolean }): Promise<unknown>
+    close?(): Promise<void>
+  }
+  export function createAccountStore(options: { open: (room: string, options: { owner?: string; signingKeys?: { pub: string; priv: string } | null }) => Promise<AccountRoom>; timeoutMs?: number }): {
+    find(namespace: string, alias: string, options?: { waitMs?: number }): Promise<AccountRecord | null>
+    publish(record: AccountRecord, keys?: KeyPair | { pub: string; priv: string } | null): Promise<'ok' | 'taken'>
+    close(): Promise<void>
+  }
+}

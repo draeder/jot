@@ -206,33 +206,6 @@ export const blobs: BlobStore = {
   },
 }
 
-/** A request to the relay this page is on (PigeonIdP accounts, kept by local relays). */
-export async function relayRequest(body: Record<string, unknown>): Promise<any> {
-  const mesh = node?.mesh as unknown as { relayRequest?: (b: Record<string, unknown>, o?: { timeoutMs?: number }) => Promise<unknown> } | undefined
-  if (!mesh?.relayRequest) throw new Error('not on a relay')
-  return mesh.relayRequest(body, { timeoutMs: 5000 })
-}
-
-/** A record everyone may read and write (account records, as copies of what the relays keep). */
-export async function publicPut(key: string, value: unknown): Promise<void> {
-  const s = await storage()
-  if (!s) throw new Error('Storage not ready')
-  await s.put('public', key, JSON.parse(JSON.stringify(value)))
-}
-
-/** waitMs: keep asking that long when nobody has answered yet (links still forming after the page opens). */
-export async function publicGet(key: string, options: { waitMs?: number } = {}): Promise<any> {
-  const s = await storage()
-  if (!s) throw new Error('Storage not ready')
-  const deadline = Date.now() + Math.max(0, Number(options.waitMs) || 0)
-  for (;;) {
-    const record = await s.retrieve('public', key, { timeoutMs: 3000 })
-    if (record) return record.value
-    if (Date.now() >= deadline) return null
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-  }
-}
-
 /**
  * A room of its own on the storage servers (lib/links.ts names them). signingKeys: who signs what is
  * written there (an account's keys; by default this browser's). owner: only that key may write it.
