@@ -44,7 +44,7 @@
         <NoteCard
           v-for="c in cards" :key="c.id" :ref="(el) => keepCardRef(c.id, el)"
           :card="c" :x="shown(c).x" :y="shown(c).y" :w="shown(c).w" :h="shown(c).h" :zoom="view.zoom"
-          :selected="c.id === selectedCard || group.includes(c.id)" :linking="linking" :can-edit="editable"
+          :selected="c.id === selectedCard || group.includes(c.id)" :linking="linking" :can-edit="editable" :published="published"
           :class="{ 'link-from': c.id === linkFrom }"
           @press="onCardPress(c.id, $event)" @move="startMove(c, $event)" @resize="startResize(c, $event)"
           @delete="removeCard(c.id)" @change="(patch) => updateCard(c.id, patch)" @editing="(on) => onEditing(c.id, on)"
@@ -78,6 +78,8 @@ import { addCard, addLink, deleteCard, deleteCards, deleteLink, moveCards, redo,
 import { GRID, MIN_H, MIN_W, bounds, edgePoints, snap, type Card } from '@/lib/model'
 
 const { cards, links, current, currentId, history, editable, loaded, syncState } = useJot()
+/** This workspace has a read-only copy published from here: what is written shows there too. */
+const published = computed(() => !!current.value?.view && current.value.role !== 'viewer')
 const state = computed(() => (currentId.value ? syncState.value[currentId.value] : undefined))
 
 const pane = ref<HTMLElement | null>(null)

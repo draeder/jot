@@ -40,6 +40,8 @@
       </template>
     </div>
 
+    <p v-if="editing && published" class="pub-note" role="note">⚠️ Published: anyone with the read-only link sees your changes.</p>
+
     <div ref="body" class="card-body note" @pointerdown.stop="onBodyPress" @dblclick.stop>
       <EditorContent :editor="editor" />
     </div>
@@ -73,6 +75,8 @@ const props = defineProps<{
   linking: boolean
   canEdit: boolean
   zoom: number
+  /** Its workspace is published: anyone with the read-only link sees what is written here. */
+  published?: boolean
 }>()
 const emit = defineEmits<{
   press: [PointerEvent]
@@ -135,7 +139,8 @@ const measure = () => {
   if (!b || !note) return
   const pad = parseFloat(getComputedStyle(b).paddingTop) + parseFloat(getComputedStyle(b).paddingBottom)
   // Unscaled (the canvas zooms with a transform; offsetHeight is in the card's own pixels).
-  natural.value = Math.ceil((head.value?.offsetHeight ?? 0) + (formatBar.value?.offsetHeight ?? 0) + note.scrollHeight + pad + 2)
+  const warn = (b.parentElement?.querySelector('.pub-note') as HTMLElement | null)?.offsetHeight ?? 0
+  natural.value = Math.ceil((head.value?.offsetHeight ?? 0) + (formatBar.value?.offsetHeight ?? 0) + warn + note.scrollHeight + pad + 2)
 }
 /** The height it is drawn at: its own, or (auto height) what fits what is in it. */
 const shownH = computed(() => (props.card.grow && natural.value ? Math.max(MIN_H, natural.value) : props.h))
@@ -448,6 +453,7 @@ const buttons = computed(() => {
 .fmt.on { background: rgba(127, 127, 127, 0.28); }
 .fmt :deep(svg) { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .fmt :deep(code) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; font-weight: 700; }
+.pub-note { margin: 0; padding: 0.3rem 0.85rem; font-size: 0.75rem; border-bottom: 1px solid rgba(127, 127, 127, 0.22); opacity: 0.85; }
 .fmt-sep { width: 1px; align-self: stretch; margin: 4px 3px; background: rgba(127, 127, 127, 0.3); }
 .fmt-note { font-size: 0.75rem; align-self: center; padding: 0 0.4rem; opacity: 0.8; }
 
