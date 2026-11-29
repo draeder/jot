@@ -414,9 +414,10 @@ const buttons = computed(() => {
 .card-body :deep(.tableWrapper) { overflow-x: auto; }
 .card-body :deep(table) { border-collapse: collapse; width: 100%; margin: 0.4rem 0; table-layout: auto; }
 .card-body :deep(th), .card-body :deep(td) { border: 1px solid rgba(127, 127, 127, 0.22); padding: 0.25rem 0.45rem; vertical-align: top; text-align: left; overflow-wrap: anywhere; position: relative; }
-.card-body :deep(th) { font-weight: 700; background: rgba(127, 127, 127, 0.2); padding-bottom: 0.5rem; }
-/* A section's heading (a header cell across a whole row): three times the room below it. */
-.card-body :deep(th[colspan]:only-child) { padding-bottom: 0.75rem; }
+.card-body :deep(th) { font-weight: 700; background: rgba(127, 127, 127, 0.2); border-bottom: 0.5rem solid var(--card-bg, var(--surface)); }
+/* Gaps in the card's colour, not taller rows: below a heading (like Name or Date), and more below a
+   section's heading (a header cell across a whole row). */
+.card-body :deep(th[colspan]:only-child) { border-bottom-width: 0.75rem; }
 .card-body :deep(tr:nth-child(even) td) { background: rgba(127, 127, 127, 0.09); }
 /* A section: a header cell across the whole row, after the first row; a gap above it, in the card's colour. */
 .card-body :deep(tr:not(:first-child) > th[colspan]:only-child) { border-top: 0.75rem solid var(--card-bg, var(--surface)); }
