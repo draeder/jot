@@ -19,9 +19,9 @@
   --stop: #b4493d;       /* delete, errors */
   --stop-wash: #f6dcd8;
   --on-sheen: #ffffff;     /* text on a live (green) fill */
-  --go: #237a50;           /* light: green, black text */
-  --go-deep: #1b6140;
-  --on-go: #000000;
+  --go: #7fd8a6;           /* light: light green, black text */
+  --go-deep: #9ae3b9;
+  --on-go: #1e2a37;
 
   --font: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
   --topbar: 56px;
@@ -61,8 +61,8 @@ html[data-theme='dark'] {
   --stop: #f29b91;
   --stop-wash: #3d2a2e;
   --on-sheen: #1e2a37;
-  --go: #7fd8a6;           /* dark: light green, white text */
-  --go-deep: #9ae3b9;
+  --go: #237a50;           /* dark: deep green, white text */
+  --go-deep: #2b8f5f;
   --on-go: #ffffff;
   --warning-color: #f2c879;
   --info-color: #9cc3f5;
