@@ -61,9 +61,9 @@ html[data-theme='dark'] {
   --stop: #f29b91;
   --stop-wash: #3d2a2e;
   --on-sheen: #1e2a37;
-  --go: #7fd8a6;           /* dark: light green, black text */
+  --go: #7fd8a6;           /* dark: light green, white text */
   --go-deep: #9ae3b9;
-  --on-go: #1e2a37;
+  --on-go: #ffffff;
   --warning-color: #f2c879;
   --info-color: #9cc3f5;
   color-scheme: dark;
