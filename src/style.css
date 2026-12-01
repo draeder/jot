@@ -19,9 +19,9 @@
   --stop: #b4493d;       /* delete, errors */
   --stop-wash: #f6dcd8;
   --on-sheen: #ffffff;     /* text on a live (green) fill */
-  --go: #237a50;           /* light: green, white text */
+  --go: #237a50;           /* light: green, black text */
   --go-deep: #1b6140;
-  --on-go: #ffffff;
+  --on-go: #000000;
 
   --font: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
   --topbar: 56px;
