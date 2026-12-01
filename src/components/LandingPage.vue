@@ -129,7 +129,7 @@ h2 { font-size: 1.9rem; font-weight: 700; margin: 0 0 28px; }
 .steps { padding: 48px 0; }
 .steps ol { list-style: none; margin: 0 0 28px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .steps li { padding: 4px 0; }
-.n { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sheen); color: var(--on-sheen); font-weight: 700; }
+.n { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--go); color: var(--on-go); font-weight: 700; }
 .steps h3 { font-size: 1.1rem; margin: 12px 0 6px; }
 .steps p { margin: 0; color: var(--ink-2); line-height: 1.5; }
 

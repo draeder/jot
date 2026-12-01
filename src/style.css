@@ -170,14 +170,14 @@ button.danger {
 
 button.primary,
 button.success {
-  background: var(--sheen);
-  border-color: var(--sheen);
-  color: #fff;
+  background: var(--go);
+  border-color: var(--go);
+  color: var(--on-go);
 }
 
 button.primary:hover:not(:disabled),
 button.success:hover:not(:disabled) {
-  background: var(--sheen-deep);
+  background: var(--go-deep);
 }
 
 button.secondary:hover:not(:disabled) {
@@ -360,8 +360,8 @@ a {
   padding: 0 0.35rem;
   margin-left: 0.35rem;
   border-radius: 999px;
-  background: var(--sheen);
-  color: var(--on-sheen);
+  background: var(--go);
+  color: var(--on-go);
   font-size: 0.72rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
