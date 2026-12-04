@@ -566,7 +566,7 @@ export async function loadJot(): Promise<void> {
     await importLegacy().catch((error) => console.warn('jot: the first jot\'s notes not read:', error))
     await local.set('legacy-checked', true)
   }
-  // (In Loft nothing is kept here: the person's list is read first, then one made only if they have none.)
+  // (In Loft, with nothing kept on this device yet: the person's list is read first, then one made only if they have none.)
   if (!workspaces.value.length && !IN_LOFT) await createWorkspace(FIRST)
   let last: string | null = null
   try { last = localStorage.getItem('jot:current') } catch { /* none kept */ }

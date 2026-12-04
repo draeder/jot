@@ -5,8 +5,8 @@
  *    Jot's own for the person, the same on all their devices (permission: keys). That key keeps their list
  *    of workspaces and signs what they write, as an account's keys do on jot.ooo.
  *  - Light and dark: Loft's.
- *  - Nothing is kept in the frame (it has no storage of its own): workspaces come from the person's list on
- *    the storage servers each time Jot opens.
+ *  - What Jot keeps (IndexedDB) Loft keeps on the device, so Jot opens with it at once and catches up from
+ *    the person's list on the storage servers (lib/frame-storage.ts).
  */
 export const IN_LOFT = import.meta.env?.MODE === 'loft'
 
