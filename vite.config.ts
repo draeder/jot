@@ -20,7 +20,8 @@ const build = `${commit} (PeerPigeon ${pinned('peerpigeon') ?? '?'}, freertc ${p
 
 const lan = !!process.env.JOT_LAN
 
-export default defineConfig(({ command }) => ({
+// `--mode loft`: Jot as a Loft app (src/lib/loft.ts), built apart from the site, to publish to the mesh.
+export default defineConfig(({ command, mode }) => ({
   // `npm run dev`: http://localhost:5173 (a secure page to the browser, as localhost is). `npm run dev:lan`: over
   // https (a certificate of its own, accepted once in the browser) on every address, for a phone on the LAN:
   // the crypto PeerPigeon, unsea and PigeonIdP use is only given to secure pages.
@@ -37,6 +38,8 @@ export default defineConfig(({ command }) => ({
   server: { port: 5173, host: lan },
   build: {
     chunkSizeWarningLimit: 1500,
-    rollupOptions: { output: { manualChunks: { 'vue-core': ['vue'], editor: ['@tiptap/vue-3', '@tiptap/starter-kit'] } } },
+    ...(mode === 'loft' ? { outDir: 'dist-loft', modulePreload: false } : {}),
+    // Loft's SDK is given by Loft at run time; the site never asks for it.
+    rollupOptions: { external: ['/loft-sdk.js'], output: { manualChunks: { 'vue-core': ['vue'], editor: ['@tiptap/vue-3', '@tiptap/starter-kit'] } } },
   },
 }))

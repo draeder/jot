@@ -9,7 +9,8 @@
     "dev:lan": "JOT_LAN=1 vite",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "vite build && npx wrangler@4 deploy",
+    "deploy": "vite build && npx wrangler@4 deploy && npm run mesh:publish",
+    "mesh:publish": "vite build --mode loft && node ../Loft-dev/spa/publish.mjs --dir dist-loft --config pigeonapp.json --signal wss://decentralize.ooo/ws || echo 'Not published to the mesh this time: Jot in Loft stays on its last version.'",
     "typecheck": "vue-tsc --noEmit",
     "test": "node --test --import tsx tests/*.test.ts"
   },

@@ -1,0 +1,11 @@
+{
+  "name": "jot",
+  "title": "Jot",
+  "description": "Visual notes on an infinite canvas: cards, lines, pictures and tables, on all your devices, and shared with whoever you give a link. The same workspaces as jot.ooo links.",
+  "icon": "icon-192.png",
+  "shelfIcon": "notebook-pen",
+  "permissions": [
+    "identity",
+    "keys"
+  ]
+}

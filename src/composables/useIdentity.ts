@@ -13,6 +13,7 @@ import * as unsea from 'unsea'
 import { createAccountRecord, isPostQuantumRecord, openAccountRecord, upgradeAccountRecord, validAlias, type AccountRecord } from 'pigeonidp/records'
 import { createAccountStore } from 'pigeonidp/accounts'
 import { browserKeys, openRoom, signAs, type Keys } from './useMesh'
+import { IN_LOFT, loft } from '@/lib/loft'
 
 /** PigeonChess's namespace: an account made there signs in here, and a name is one person on both. */
 const NAMESPACE = 'pigeon-chess'
@@ -98,8 +99,26 @@ function signIn(alias: string, k: Keys): void {
   void keepSession({ alias, keys: k }).catch((e) => console.warn('Could not keep the session:', e))
 }
 
+/**
+ * In Loft: the person is Loft's (their PigeonIdP name), signing with Jot's own key for them, which Loft
+ * gives (the same on all their devices: their workspaces follow them). No log in here.
+ */
+async function initFromLoft(): Promise<void> {
+  const l = await loft()
+  try {
+    if (!l) throw new Error('Loft did not answer')
+    const me = await l.identity()
+    const k = (await l.appKey()).keys as unknown as Keys
+    account.value = { alias: me.alias, keys: k }
+    browser.value = k
+    signAs(k)
+  } catch (e) { console.warn('jot: not signed in to Loft:', e) }
+  ready.value = true
+}
+
 /** Start: this browser's keys, and the account signed in here before (until logging out). */
 export async function initIdentity(): Promise<void> {
+  if (IN_LOFT) return initFromLoft()
   const session = await keptSession().catch(() => null)
   if (session?.alias && session.keys?.pub && session.keys.priv) {
     account.value = session
@@ -111,6 +130,7 @@ export async function initIdentity(): Promise<void> {
 
 /** This browser's keys again (the node made again after it could not start). */
 export async function refreshBrowserKeys(): Promise<void> {
+  if (IN_LOFT) return
   browser.value = (await browserKeys()) ?? browser.value
 }
 
@@ -162,6 +182,7 @@ export async function logIn(alias: string, password: string): Promise<void> {
 }
 
 export async function logOut(): Promise<void> {
+  if (IN_LOFT) return // Loft signs in and out.
   account.value = null
   signAs(null)
   try { localStorage.removeItem('jot:username') } catch { /* nothing kept */ }

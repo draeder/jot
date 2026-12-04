@@ -1,3 +1,4 @@
+import './lib/frame-storage'
 import { createApp } from 'vue'
 import App from './App.vue'
 import '@fontsource-variable/archivo/wdth.css'
@@ -28,7 +29,8 @@ const checkBuild = async () => {
   } catch { /* offline: next check */ }
   if (newerBuild) reloadWhenIdle()
 }
-if (import.meta.env.PROD) {
+// (In Loft, Loft keeps the app up to date itself.)
+if (import.meta.env.PROD && import.meta.env.MODE !== 'loft') {
   void checkBuild()
   setInterval(checkBuild, 60_000)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void checkBuild() })

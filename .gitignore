@@ -46,3 +46,6 @@ next-env.d.ts
 
 # vite
 /dist
+
+# Jot built for Loft (vite build --mode loft)
+dist-loft

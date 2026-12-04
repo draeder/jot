@@ -22,6 +22,7 @@ import {
 import { broadcast, onBroadcast, onRestart, onWake, openRoom } from './useMesh'
 import { open as openLive, seal, topicIn, topicOf } from '@/lib/live'
 import { refreshBrowserKeys, useIdentity } from './useIdentity'
+import { IN_LOFT } from '@/lib/loft'
 
 type Room = PeerPigeonStorage
 interface Change { origin: 'local' | 'remote'; op: 'upsert' | 'delete'; record: { key: string; value: unknown } | null; space: string; key: string }
@@ -641,7 +642,8 @@ export async function removeWorkspace(id: string): Promise<void> {
 
 // ------------------------------------------------------------------ sharing
 
-const origin = () => location.origin
+// In Loft the page has no address of its own: links to a workspace are jot.ooo links, which anyone can open.
+const origin = () => (IN_LOFT ? 'https://jot.ooo' : location.origin)
 
 /** The link that lets someone edit the workspace with you. */
 export function editLink(id: string): string | null {

@@ -1,15 +1,16 @@
 <template>
   <div class="app">
-    <header class="topbar">
+    <header class="topbar" :class="{ 'in-loft': IN_LOFT }">
       <button v-if="page === 'app'" class="menu-toggle" :aria-expanded="showList" :aria-label="showList ? 'Close workspaces' : 'Workspaces'" @click="showList = !showList">
         <Icon :name="showList ? 'close' : 'sidebar'" />
       </button>
-      <a href="/" class="brand" aria-label="Jot" @click.prevent="goApp">
+      <!-- In Loft: no name, status, account or theme switch here (Loft has them). -->
+      <a v-if="!IN_LOFT" href="/" class="brand" aria-label="Jot" @click.prevent="goApp">
         <img src="/jot-mark.svg" alt="" class="brand-mark" />
         <span class="wordmark">Jot</span>
       </a>
 
-      <p class="net" :class="statusClass" role="status">
+      <p v-if="!IN_LOFT" class="net" :class="statusClass" role="status">
         <span class="net-dot" aria-hidden="true" :title="statusText"></span>
         <span class="net-text">{{ statusText }}</span>
       </p>
@@ -24,9 +25,10 @@
         <button class="nav-link" :disabled="!current" @click="sheet = 'share'"><Icon name="share" /><span>Share</span></button>
         <button class="nav-link" title="Export and import" aria-label="Export and import" @click="sheet = 'data'"><Icon name="data" /><span class="wide-only">Export</span></button>
         <button class="nav-link" title="How jot works" aria-label="How jot works" @click="sheet = 'help'"><Icon name="help" /></button>
-        <button class="nav-link nav-login" @click="sheet = 'account'">{{ account ? account.alias : 'Log in' }}</button>
+        <button v-if="!IN_LOFT" class="nav-link nav-login" @click="sheet = 'account'">{{ account ? account.alias : 'Log in' }}</button>
       </nav>
       <button
+        v-if="!IN_LOFT"
         type="button" class="theme-switch"
         :aria-label="theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'" :title="theme === 'dark' ? 'Light mode' : 'Dark mode'"
         @click="setTheme(theme === 'dark' ? 'light' : 'dark')"
@@ -42,9 +44,10 @@
     </main>
     <main v-else-if="page === 'app'" class="main">
       <WorkspaceList :open="showList" @picked="showList = false">
-        <p class="build" :title="buildTitle">Jot {{ shortBuild }}</p>
+        <!-- Not in Loft: no build line or site pages there (as Chess has no footer in Loft). -->
+        <p v-if="!IN_LOFT" class="build" :title="buildTitle">Jot {{ shortBuild }}</p>
         <p class="phone-only"><a href="#" @click.prevent="sheet = 'data'; showList = false">Export and import</a> · <a href="#" @click.prevent="sheet = 'help'; showList = false">How jot works</a></p>
-        <p><a href="/welcome" @click.prevent="go('welcome')">About jot</a> · <a href="/privacy" @click.prevent="go('privacy')">Privacy</a> · <a href="/terms" @click.prevent="go('terms')">Terms</a></p>
+        <p v-if="!IN_LOFT"><a href="/welcome" @click.prevent="go('welcome')">About jot</a> · <a href="/privacy" @click.prevent="go('privacy')">Privacy</a> · <a href="/terms" @click.prevent="go('terms')">Terms</a></p>
       </WorkspaceList>
       <div v-if="showList" class="scrim" @click="showList = false" />
       <Canvas v-if="current" ref="canvas" :key="current.id" />
@@ -80,6 +83,7 @@ import { loadJot, openInvite, select, startSync, useJot } from './composables/us
 import { parseInvite } from './lib/links'
 import { sendWaitingImages } from './lib/images'
 import { local } from './lib/local'
+import { IN_LOFT, loft } from './lib/loft'
 
 declare const __BUILD__: string
 const build = __BUILD__
@@ -95,8 +99,9 @@ watch(account, (a) => { if (a) { markStarted(); if (page.value === 'welcome' && 
 
 type Page = 'app' | 'welcome' | 'privacy' | 'terms'
 const pageOf = (path: string): Page => (path === '/privacy' ? 'privacy' : path === '/terms' ? 'terms' : path === '/welcome' ? 'welcome' : 'app')
-const page = ref<Page>(pageOf(location.pathname))
-const go = (p: Page) => { history.pushState(null, '', p === 'app' ? '/' : `/${p}`); page.value = p; window.scrollTo(0, 0) }
+// In Loft: Jot itself first, and its other pages without changing the address (Loft's own).
+const page = ref<Page>(IN_LOFT ? 'app' : pageOf(location.pathname))
+const go = (p: Page) => { if (!IN_LOFT) history.pushState(null, '', p === 'app' ? '/' : `/${p}`); page.value = p; window.scrollTo(0, 0) }
 const goApp = () => go('app')
 
 // Someone new (no notes in this browser, no link to a workspace, not logged in) first sees what jot is, at
@@ -104,10 +109,10 @@ const goApp = () => go('app')
 const STARTED = 'jot:started'
 const started = (() => { try { return localStorage.getItem(STARTED) === '1' } catch { return true } })()
 const markStarted = () => { try { localStorage.setItem(STARTED, '1') } catch { /* not kept */ } }
-const deciding = ref(!started && page.value === 'app' && !/^#\/(join|view)\//.test(location.hash))
+const deciding = ref(!IN_LOFT && !started && page.value === 'app' && !/^#\/(join|view)\//.test(location.hash))
 const start = () => { markStarted(); go('app') }
 const login = () => { markStarted(); go('app'); sheet.value = 'account' }
-window.addEventListener('popstate', () => { page.value = pageOf(location.pathname) })
+if (!IN_LOFT) window.addEventListener('popstate', () => { page.value = pageOf(location.pathname) })
 
 const sheet = ref<'share' | 'account' | 'data' | 'help' | null>(null)
 const showList = ref(false)
@@ -163,6 +168,8 @@ const setTheme = (next: 'light' | 'dark') => {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#1b2430' : '#e8f6f9')
   try { localStorage.setItem(THEME_KEY, next) } catch { /* private mode: not remembered */ }
 }
+// In Loft: Loft's light or dark (it has the switch).
+if (IN_LOFT) void loft().then((l) => { if (!l) return; setTheme(l.theme); l.onTheme((t) => setTheme(t)) })
 </script>
 
 <style scoped>
@@ -170,6 +177,8 @@ const setTheme = (next: 'light' | 'dark') => {
 
 /* ---------- top bar (as PigeonFeed and PigeonChess) ---------- */
 .topbar { height: var(--topbar); flex: none; display: flex; align-items: center; gap: 1.25rem; padding: 0 16px 0 20px; border-bottom: 1px solid var(--line); background: var(--paper); position: relative; z-index: 40; }
+/* In Loft: no line under the top bar. */
+.topbar.in-loft { border-bottom: 0; }
 .brand { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.35rem; margin-left: -0.35rem; border-radius: var(--radius); color: var(--ink); text-decoration: none; }
 .brand:hover .wordmark { color: var(--sheen); }
 .brand-mark { width: 26px; height: 26px; }
