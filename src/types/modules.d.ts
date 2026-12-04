@@ -22,6 +22,8 @@ declare module 'unsea' {
   export function loadKeys(name: string, password?: string | null, options?: object): Promise<KeyPair | undefined>
   /** WebCrypto's SubtleCrypto, or unsea's stand-in on a page without one (plain http). */
   export function getSubtle(): SubtleCrypto
+  /** A key pair made from a secret and a salt: the same secret and salt, the same keys. */
+  export function derivePair(pwd: string, salt: string | Uint8Array, options?: { iterations?: number }): Promise<Record<string, string>>
   export function hasNativeSubtle(): boolean
 }
 

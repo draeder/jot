@@ -22,7 +22,7 @@ import {
 import { broadcast, onBroadcast, onRestart, onWake, openRoom } from './useMesh'
 import { open as openLive, seal, topicIn, topicOf } from '@/lib/live'
 import { refreshBrowserKeys, useIdentity } from './useIdentity'
-import { IN_LOFT } from '@/lib/loft'
+import { IN_LOFT, loftKeysFor } from '@/lib/loft'
 
 type Room = PeerPigeonStorage
 interface Change { origin: 'local' | 'remote'; op: 'upsert' | 'delete'; record: { key: string; value: unknown } | null; space: string; key: string }
@@ -54,7 +54,7 @@ async function saveWorkspace(ws: Workspace, toIndex = true): Promise<void> {
   if (i < 0) workspaces.value.push(ws); else workspaces.value[i] = ws
   sorted()
   await local.putWorkspace(ws)
-  if (toIndex) void index?.put(ws)
+  if (toIndex) { void index?.put(ws); void loftIndex?.put(ws) }
 }
 
 // Cards and lines changed here or from a room: shown at once (if theirs is the open workspace), so a
@@ -418,11 +418,13 @@ onBroadcast((data) => {
 // For looking at a running page from the console; read-only by intent.
 ;(globalThis as Record<string, unknown>).__jotSync = { sessions, syncState }
 
+/** Each session's first read of its room (to tell an empty workspace from one not read yet). */
+const started = new Map<string, Promise<void>>()
 function startSession(id: string): void {
   if (!mesh || sessions.has(id)) return
   const s = new Session(id)
   sessions.set(id, s)
-  void s.start()
+  started.set(id, s.start().catch(() => {}))
 }
 async function stopSession(id: string): Promise<void> {
   const s = sessions.get(id)
@@ -437,9 +439,17 @@ async function restartAll(): Promise<void> {
 
 // ------------------------------------------------------------------ an account's list of workspaces
 
+/**
+ * An account's list of its workspaces. On jot.ooo, signed in, there are two: the account's own, and the one
+ * Jot in Loft keeps with the key Loft gives it for this account (`loft`, made here from the account's key:
+ * lib/loft.ts). Each list's workspaces are put in the other, so Jot in Loft and jot.ooo show the same ones.
+ */
 class Index {
   room: Room | null = null
   private closed = false
+  constructor(readonly loft = false) {}
+  /** The other list (the account's for Loft's, Loft's for the account's). */
+  private get other(): Index | null { return this.loft ? index : loftIndex }
   private listener = (e: Change) => { if (e.origin === 'remote' && e.space === 'public') void this.remote(e) }
 
   async start(k: { pub: string; priv: string }): Promise<void> {
@@ -452,6 +462,10 @@ class Index {
       const theirs = new Map<string, Workspace>()
       for (const r of records) { const w = parseIndex(r.key, r.value, now); if (w) theirs.set(w.id, w) }
       for (const w of theirs.values()) await this.take(w)
+      if (this.loft) {
+        for (const w of [...workspaces.value]) if (!theirs.has(w.id)) await this.put(w)
+        return
+      }
       // Here and not in the account: brought in (a workspace made before signing in, or offline), or
       // removed on another device (once it had been in the account).
       for (const w of [...workspaces.value]) {
@@ -480,11 +494,17 @@ class Index {
     await saveWorkspace(next, false)
     if (!here) startSession(w.id)
     else if (secretChanged) { await stopSession(w.id); startSession(w.id) }
+    if (this.loft && !here) {
+      // New from Jot in Loft: the empty workspace it starts with isn't brought over (once its room is read).
+      await started.get(w.id)
+      if (syncState.value[w.id] === 'synced' && await untouched(next)) { await this.remove(w.id); await forget(w.id); return }
+    }
+    void this.other?.put(next)
   }
 
   private async remote(e: Change): Promise<void> {
     if (!e.key.startsWith('jot/i/')) return
-    if (e.op === 'delete') { await forget(e.key.slice(6)); return }
+    if (e.op === 'delete') { const id = e.key.slice(6); await this.other?.remove(id); await forget(id); return }
     const w = parseIndex(e.key, e.record?.value)
     if (w) await this.take(w)
   }
@@ -497,7 +517,7 @@ class Index {
       await this.room.put('public', indexKey(w.id), indexRecord(w))
       // Marked as in the account, if it is still here (not removed meanwhile).
       const here = byId(workspaces.value, w.id)
-      if (here && !here.indexed) await saveWorkspace({ ...here, indexed: true }, false)
+      if (!this.loft && here && !here.indexed) await saveWorkspace({ ...here, indexed: true }, false)
     } catch (error) { console.warn('jot: not kept in the account:', error) }
   }
 
@@ -507,6 +527,7 @@ class Index {
 }
 
 let index: Index | null = null
+let loftIndex: Index | null = null
 
 const FIRST = 'My first workspace'
 /** The workspace a browser starts with, as it started: never renamed, never shared, nothing on it. */
@@ -516,11 +537,23 @@ async function untouched(w: Workspace): Promise<boolean> {
 
 async function startIndex(): Promise<void> {
   await index?.close()
+  await loftIndex?.close()
   index = null
+  loftIndex = null
   const k = account.value?.keys
   if (!mesh || !k) return
   index = new Index()
   await index.start(k)
+  // Signed in on jot.ooo: Jot in Loft's list too, kept in step with the account's.
+  if (!IN_LOFT && index && account.value?.keys === k) {
+    const lk = await loftKeysFor(k.priv).catch(() => null)
+    if (!lk || account.value?.keys !== k) return
+    loftIndex = new Index(true)
+    await loftIndex.start(lk)
+  }
+  // In Loft: the empty workspace to start with only when the person has none.
+  if (IN_LOFT && !workspaces.value.length) await select((await createWorkspace(FIRST)).id)
+  else if (IN_LOFT && !currentId.value) await select(workspaces.value[0]?.id ?? null)
 }
 
 // ------------------------------------------------------------------ starting
@@ -533,7 +566,8 @@ export async function loadJot(): Promise<void> {
     await importLegacy().catch((error) => console.warn('jot: the first jot\'s notes not read:', error))
     await local.set('legacy-checked', true)
   }
-  if (!workspaces.value.length) await createWorkspace(FIRST)
+  // (In Loft nothing is kept here: the person's list is read first, then one made only if they have none.)
+  if (!workspaces.value.length && !IN_LOFT) await createWorkspace(FIRST)
   let last: string | null = null
   try { last = localStorage.getItem('jot:current') } catch { /* none kept */ }
   await select(last && byId(workspaces.value, last) ? last : workspaces.value[0]?.id ?? null)
@@ -560,6 +594,7 @@ export function catchUp(force = false): void {
   lastPull = Date.now()
   for (const s of sessions.values()) void s.pull()
   void index?.pull()
+  void loftIndex?.pull()
 }
 onWake(() => catchUp(true))
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') catchUp() })
@@ -636,6 +671,7 @@ export async function removeWorkspace(id: string): Promise<void> {
   if (!ws) return
   if (ws.role === 'owner') await sessions.get(id)?.wipe()
   await index?.remove(id)
+  await loftIndex?.remove(id)
   await forget(id)
   if (!workspaces.value.length) await select((await createWorkspace(FIRST)).id)
 }
@@ -897,6 +933,7 @@ export async function unsent(): Promise<number> {
 /** Everything of the account's gone from this browser (logging out). */
 export async function forgetAll(): Promise<void> {
   await index?.close(); index = null
+  await loftIndex?.close(); loftIndex = null
   await Promise.all([...sessions.keys()].map(stopSession))
   await local.clear()
   workspaces.value = []
