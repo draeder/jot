@@ -1,12 +1,6 @@
 <template>
   <div class="app">
     <header class="topbar" :class="{ 'in-loft': IN_LOFT }">
-      <button
-        v-if="page === 'app'" class="menu-toggle" :aria-expanded="listShown" :aria-label="toggleLabel" :title="wide ? toggleLabel : undefined"
-        @click="toggleList"
-      >
-        <Icon name="sidebar" />
-      </button>
       <!-- In Loft: no name, status, account or theme switch here (Loft has them). -->
       <a v-if="!IN_LOFT" href="/" class="brand" aria-label="Jot" @click.prevent="goApp">
         <img src="/jot-mark.svg" alt="" class="brand-mark" />
@@ -46,12 +40,14 @@
       <LandingPage @start="start" @login="login" @go="go" />
     </main>
     <main v-else-if="page === 'app'" class="main">
-      <WorkspaceList :open="showList" :collapsed="wide && collapsed" @picked="showList = false">
+      <WorkspaceList :shown="listShown" :label="toggleLabel" @toggle="toggleList" @picked="showList = false">
         <!-- Not in Loft: no build line or site pages there (as Chess has no footer in Loft). -->
         <p v-if="!IN_LOFT" class="build" :title="buildTitle">Jot {{ shortBuild }}</p>
         <p class="phone-only"><a href="#" @click.prevent="sheet = 'data'; showList = false">Export and import</a> · <a href="#" @click.prevent="sheet = 'help'; showList = false">How jot works</a></p>
         <p v-if="!IN_LOFT"><a href="/welcome" @click.prevent="go('welcome')">About jot</a> · <a href="/privacy" @click.prevent="go('privacy')">Privacy</a> · <a href="/terms" @click.prevent="go('terms')">Terms</a></p>
       </WorkspaceList>
+      <!-- On a phone the open drawer lies over the canvas; this keeps the strip's place so the canvas stays put. -->
+      <div v-if="!wide && showList" class="side-space" />
       <div v-if="showList" class="scrim" @click="showList = false" />
       <Canvas v-if="current" ref="canvas" :key="current.id" />
       <p v-else-if="loaded" class="hint center">Pick a workspace, or make a new one.</p>
@@ -119,15 +115,16 @@ if (!IN_LOFT) window.addEventListener('popstate', () => { page.value = pageOf(lo
 
 const sheet = ref<'share' | 'account' | 'data' | 'help' | null>(null)
 const showList = ref(false)
-// The workspaces sidebar folds away on a wide screen too (Dan, Dec 16), remembered on this device; on a
-// narrow one it stays a drawer, opened and closed with the same button.
+// The workspaces sidebar folds to a narrow strip that keeps only its button, left of the word Workspaces
+// (Dan, Dec 16; never in the app header). On a wide screen the choice is remembered on this device; on a
+// narrow one the sidebar is a drawer over the canvas, opened and closed with the same button.
 const SIDEBAR_KEY = 'jot:sidebar-collapsed'
 const collapsed = ref((() => { try { return localStorage.getItem(SIDEBAR_KEY) === '1' } catch { return false } })())
 const wideQuery = typeof matchMedia === 'function' ? matchMedia('(min-width: 861px)') : null
 const wide = ref(wideQuery?.matches ?? true)
 wideQuery?.addEventListener?.('change', (e) => { wide.value = e.matches; showList.value = false })
 const listShown = computed(() => (wide.value ? !collapsed.value : showList.value))
-const toggleLabel = computed(() => (listShown.value ? (wide.value ? 'Hide workspaces' : 'Close workspaces') : (wide.value ? 'Show workspaces' : 'Workspaces')))
+const toggleLabel = computed(() => (listShown.value ? 'Hide workspaces' : 'Show workspaces'))
 function toggleList(): void {
   if (!wide.value) { showList.value = !showList.value; return }
   collapsed.value = !collapsed.value
@@ -216,7 +213,6 @@ if (IN_LOFT) void loft().then((l) => { if (!l) return; setTheme(l.theme); l.onTh
 .theme-switch { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--radius); color: var(--ink-2); }
 .theme-switch:hover { color: var(--ink); }
 .theme-switch svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.menu-toggle { display: grid; width: 40px; height: 40px; flex: none; place-items: center; border-radius: var(--radius); color: var(--ink); }
 
 /* ---------- the page ---------- */
 .main { flex: 1; min-height: 0; display: flex; position: relative; }
@@ -225,6 +221,7 @@ if (IN_LOFT) void loft().then((l) => { if (!l) return; setTheme(l.theme); l.onTh
 :deep(.side-foot a) { color: inherit; }
 .center { margin: auto; }
 .scrim { display: none; }
+.side-space { width: 48px; flex: none; }
 .phone-only { display: none; }
 .build { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
 .notice { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20; background: var(--ink); color: var(--paper); padding: 0.45rem 0.5rem 0.45rem 0.9rem; border-radius: var(--radius); display: flex; align-items: center; gap: 0.6rem; box-shadow: 0 8px 24px rgba(28, 33, 38, 0.25); }

@@ -1,6 +1,7 @@
 <template>
-  <aside class="side" :class="{ open, collapsed }" aria-label="Workspaces" :inert="collapsed || undefined">
+  <aside class="side" :class="{ folded: !shown }" aria-label="Workspaces">
     <div class="side-head">
+      <button class="tb fold" :aria-expanded="shown" :aria-label="label" :title="label" @click="emit('toggle')"><Icon name="sidebar" /></button>
       <h2>Workspaces</h2>
       <button class="tb" title="New workspace" aria-label="New workspace" @click="startNew"><Icon name="plus" /></button>
     </div>
@@ -63,8 +64,8 @@ import Icon from './Icon.vue'
 import { createWorkspace, removeWorkspace, renameWorkspace, reorderWorkspaces, select, useJot, type SyncState } from '@/composables/useJot'
 import { MAX_NAME, type Workspace } from '@/lib/model'
 
-defineProps<{ open: boolean; collapsed?: boolean }>()
-const emit = defineEmits<{ picked: [] }>()
+defineProps<{ shown: boolean; label: string }>()
+const emit = defineEmits<{ picked: []; toggle: [] }>()
 const { workspaces, currentId, syncState } = useJot()
 
 const adding = ref(false)
@@ -132,10 +133,12 @@ function onDrop(target: string): void {
 
 <style scoped>
 .side { width: 256px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--surface); min-height: 0; overflow: hidden; transition: width 0.18s ease, border-color 0.18s ease; }
-/* Folded away on a wide screen: no width, nothing to reach by keyboard (inert). */
-.side.collapsed { width: 0; border-right-width: 0; }
+/* Folded: a narrow strip with only the sidebar button, where it sits when open (left of the word). */
+.side.folded { width: 48px; }
 .side > * { min-width: 256px; }
-.side-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 10px 6px 16px; }
+.side.folded > :not(.side-head), .side.folded .side-head > :not(.fold) { display: none; }
+.side-head { display: flex; align-items: center; gap: 4px; padding: 14px 10px 6px 7px; }
+.side-head h2 { flex: 1; }
 .side-head h2 { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
 .tb { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius); color: var(--ink-2); }
 .tb:hover { background: var(--wing); color: var(--ink); }
@@ -167,8 +170,9 @@ function onDrop(target: string): void {
 .side-foot { border-top: 1px solid var(--line); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); font-size: 0.72rem; color: var(--ink-2); }
 
 @media (max-width: 860px) {
-  .side { position: absolute; z-index: 30; top: 0; bottom: 0; left: 0; transform: translateX(-100%); transition: transform 0.18s ease; box-shadow: 0 0 40px rgba(28, 33, 38, 0.2); }
-  .side.open { transform: none; }
+  /* A drawer over the canvas when open; the strip stays in its place (App's .side-space). */
+  .side { transition: none; }
+  .side:not(.folded) { position: absolute; z-index: 30; top: 0; bottom: 0; left: 0; box-shadow: 0 0 40px rgba(28, 33, 38, 0.2); }
   .item-tools { display: flex; }
   .tag { display: none; }
 }
