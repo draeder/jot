@@ -39,15 +39,13 @@
     <main v-else-if="page === 'welcome'" class="main legal-main">
       <LandingPage @start="start" @login="login" @go="go" />
     </main>
-    <main v-else-if="page === 'app'" class="main">
+    <main v-else-if="page === 'app'" class="main" :class="{ 'side-folded': !listShown }">
       <WorkspaceList :shown="listShown" :label="toggleLabel" @toggle="toggleList" @picked="showList = false">
         <!-- Not in Loft: no build line or site pages there (as Chess has no footer in Loft). -->
         <p v-if="!IN_LOFT" class="build" :title="buildTitle">Jot {{ shortBuild }}</p>
         <p class="phone-only"><a href="#" @click.prevent="sheet = 'data'; showList = false">Export and import</a> · <a href="#" @click.prevent="sheet = 'help'; showList = false">How jot works</a></p>
         <p v-if="!IN_LOFT"><a href="/welcome" @click.prevent="go('welcome')">About jot</a> · <a href="/privacy" @click.prevent="go('privacy')">Privacy</a> · <a href="/terms" @click.prevent="go('terms')">Terms</a></p>
       </WorkspaceList>
-      <!-- On a phone the open drawer lies over the canvas; this keeps the strip's place so the canvas stays put. -->
-      <div v-if="!wide && showList" class="side-space" />
       <div v-if="showList" class="scrim" @click="showList = false" />
       <Canvas v-if="current" ref="canvas" :key="current.id" />
       <p v-else-if="loaded" class="hint center">Pick a workspace, or make a new one.</p>
@@ -115,8 +113,8 @@ if (!IN_LOFT) window.addEventListener('popstate', () => { page.value = pageOf(lo
 
 const sheet = ref<'share' | 'account' | 'data' | 'help' | null>(null)
 const showList = ref(false)
-// The workspaces sidebar folds to a narrow strip that keeps only its button, left of the word Workspaces
-// (Dan, Dec 16; never in the app header). On a wide screen the choice is remembered on this device; on a
+// The workspaces sidebar's button sits left of the word Workspaces (Dan, Dec 16; never in the app header).
+// Folded, the sidebar takes no room; only its button stays, at the canvas's top-left corner. On a wide screen the choice is remembered on this device; on a
 // narrow one the sidebar is a drawer over the canvas, opened and closed with the same button.
 const SIDEBAR_KEY = 'jot:sidebar-collapsed'
 const collapsed = ref((() => { try { return localStorage.getItem(SIDEBAR_KEY) === '1' } catch { return false } })())
@@ -221,7 +219,7 @@ if (IN_LOFT) void loft().then((l) => { if (!l) return; setTheme(l.theme); l.onTh
 :deep(.side-foot a) { color: inherit; }
 .center { margin: auto; }
 .scrim { display: none; }
-.side-space { width: 48px; flex: none; }
+.main.side-folded { --side-fold: 50px; }
 .phone-only { display: none; }
 .build { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
 .notice { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20; background: var(--ink); color: var(--paper); padding: 0.45rem 0.5rem 0.45rem 0.9rem; border-radius: var(--radius); display: flex; align-items: center; gap: 0.6rem; box-shadow: 0 8px 24px rgba(28, 33, 38, 0.25); }
@@ -231,6 +229,7 @@ if (IN_LOFT) void loft().then((l) => { if (!l) return; setTheme(l.theme); l.onTh
   .wide-only { display: none; }
 }
 @media (max-width: 860px) {
+  .main.side-folded { --side-fold: 48px; }
   .topbar { padding: 0 8px; gap: 0.5rem; }
   .net-text { display: none; }
   .nav-link span { display: none; }

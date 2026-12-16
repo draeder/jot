@@ -434,7 +434,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 <style scoped>
 .canvas-wrap { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
-.toolbar { position: absolute; top: 12px; left: 12px; z-index: 10; display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 14px rgba(28, 33, 38, 0.08); max-width: calc(100% - 24px); }
+.toolbar { position: absolute; top: 12px; left: calc(12px + var(--side-fold, 0px)); z-index: 10; display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 14px rgba(28, 33, 38, 0.08); max-width: calc(100% - 24px - var(--side-fold, 0px)); }
 .tb { display: inline-flex; align-items: center; gap: 0.35rem; height: 32px; min-width: 32px; justify-content: center; padding: 0 0.5rem; border-radius: var(--radius); color: var(--ink-2); font-size: 0.85rem; font-weight: 600; }
 .tb:hover:not(:disabled) { background: var(--wing); color: var(--ink); }
 .tb:disabled { opacity: 0.35; }
@@ -474,6 +474,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 @media (max-width: 860px) {
   .tb-label { display: none; }
-  .toolbar { top: 8px; left: 8px; max-width: calc(100% - 16px); }
+  .toolbar { top: 8px; left: calc(8px + var(--side-fold, 0px)); max-width: calc(100% - 16px - var(--side-fold, 0px)); }
 }
 </style>

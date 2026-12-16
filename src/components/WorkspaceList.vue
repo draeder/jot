@@ -133,10 +133,12 @@ function onDrop(target: string): void {
 
 <style scoped>
 .side { width: 256px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--surface); min-height: 0; overflow: hidden; transition: width 0.18s ease, border-color 0.18s ease; }
-/* Folded: a narrow strip with only the sidebar button, where it sits when open (left of the word). */
-.side.folded { width: 48px; }
+/* Folded: no column at all; only the sidebar button stays, floating at the canvas's top-left corner like
+   the canvas toolbar (which moves over for it: App's --side-fold). */
+.side.folded { width: 0; border-right-width: 0; overflow: visible; }
 .side > * { min-width: 256px; }
 .side.folded > :not(.side-head), .side.folded .side-head > :not(.fold) { display: none; }
+.side.folded .side-head { position: absolute; z-index: 11; top: 12px; left: 12px; min-width: 0; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 14px rgba(28, 33, 38, 0.08); }
 .side-head { display: flex; align-items: center; gap: 4px; padding: 14px 10px 6px 7px; }
 .side-head h2 { flex: 1; }
 .side-head h2 { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
@@ -170,8 +172,9 @@ function onDrop(target: string): void {
 .side-foot { border-top: 1px solid var(--line); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); font-size: 0.72rem; color: var(--ink-2); }
 
 @media (max-width: 860px) {
-  /* A drawer over the canvas when open; the strip stays in its place (App's .side-space). */
+  /* A drawer over the canvas when open. */
   .side { transition: none; }
+  .side.folded .side-head { top: 8px; left: 8px; }
   .side:not(.folded) { position: absolute; z-index: 30; top: 0; bottom: 0; left: 0; box-shadow: 0 0 40px rgba(28, 33, 38, 0.2); }
   .item-tools { display: flex; }
   .tag { display: none; }
