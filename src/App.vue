@@ -5,7 +5,7 @@
         v-if="page === 'app'" class="menu-toggle" :aria-expanded="listShown" :aria-label="toggleLabel" :title="wide ? toggleLabel : undefined"
         @click="toggleList"
       >
-        <Icon :name="!wide && showList ? 'close' : 'sidebar'" />
+        <Icon name="sidebar" />
       </button>
       <!-- In Loft: no name, status, account or theme switch here (Loft has them). -->
       <a v-if="!IN_LOFT" href="/" class="brand" aria-label="Jot" @click.prevent="goApp">
