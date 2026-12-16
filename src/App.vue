@@ -1,8 +1,11 @@
 <template>
   <div class="app">
     <header class="topbar" :class="{ 'in-loft': IN_LOFT }">
-      <button v-if="page === 'app'" class="menu-toggle" :aria-expanded="showList" :aria-label="showList ? 'Close workspaces' : 'Workspaces'" @click="showList = !showList">
-        <Icon :name="showList ? 'close' : 'sidebar'" />
+      <button
+        v-if="page === 'app'" class="menu-toggle" :aria-expanded="listShown" :aria-label="toggleLabel" :title="wide ? toggleLabel : undefined"
+        @click="toggleList"
+      >
+        <Icon :name="!wide && showList ? 'close' : 'sidebar'" />
       </button>
       <!-- In Loft: no name, status, account or theme switch here (Loft has them). -->
       <a v-if="!IN_LOFT" href="/" class="brand" aria-label="Jot" @click.prevent="goApp">
@@ -43,7 +46,7 @@
       <LandingPage @start="start" @login="login" @go="go" />
     </main>
     <main v-else-if="page === 'app'" class="main">
-      <WorkspaceList :open="showList" @picked="showList = false">
+      <WorkspaceList :open="showList" :collapsed="wide && collapsed" @picked="showList = false">
         <!-- Not in Loft: no build line or site pages there (as Chess has no footer in Loft). -->
         <p v-if="!IN_LOFT" class="build" :title="buildTitle">Jot {{ shortBuild }}</p>
         <p class="phone-only"><a href="#" @click.prevent="sheet = 'data'; showList = false">Export and import</a> · <a href="#" @click.prevent="sheet = 'help'; showList = false">How jot works</a></p>
@@ -116,6 +119,20 @@ if (!IN_LOFT) window.addEventListener('popstate', () => { page.value = pageOf(lo
 
 const sheet = ref<'share' | 'account' | 'data' | 'help' | null>(null)
 const showList = ref(false)
+// The workspaces sidebar folds away on a wide screen too (Dan, Dec 16), remembered on this device; on a
+// narrow one it stays a drawer, opened and closed with the same button.
+const SIDEBAR_KEY = 'jot:sidebar-collapsed'
+const collapsed = ref((() => { try { return localStorage.getItem(SIDEBAR_KEY) === '1' } catch { return false } })())
+const wideQuery = typeof matchMedia === 'function' ? matchMedia('(min-width: 861px)') : null
+const wide = ref(wideQuery?.matches ?? true)
+wideQuery?.addEventListener?.('change', (e) => { wide.value = e.matches; showList.value = false })
+const listShown = computed(() => (wide.value ? !collapsed.value : showList.value))
+const toggleLabel = computed(() => (listShown.value ? (wide.value ? 'Hide workspaces' : 'Close workspaces') : (wide.value ? 'Show workspaces' : 'Workspaces')))
+function toggleList(): void {
+  if (!wide.value) { showList.value = !showList.value; return }
+  collapsed.value = !collapsed.value
+  try { localStorage.setItem(SIDEBAR_KEY, collapsed.value ? '1' : '0') } catch { /* private mode: not remembered */ }
+}
 const canvas = ref<InstanceType<typeof Canvas> | null>(null)
 
 const statusClass = computed(() => (connected.value ? 'status-connected' : starting.value ? 'status-connecting' : 'status-off'))
@@ -199,7 +216,7 @@ if (IN_LOFT) void loft().then((l) => { if (!l) return; setTheme(l.theme); l.onTh
 .theme-switch { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--radius); color: var(--ink-2); }
 .theme-switch:hover { color: var(--ink); }
 .theme-switch svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.menu-toggle { display: none; width: 40px; height: 40px; flex: none; place-items: center; border-radius: var(--radius); color: var(--ink); }
+.menu-toggle { display: grid; width: 40px; height: 40px; flex: none; place-items: center; border-radius: var(--radius); color: var(--ink); }
 
 /* ---------- the page ---------- */
 .main { flex: 1; min-height: 0; display: flex; position: relative; }
@@ -219,7 +236,6 @@ if (IN_LOFT) void loft().then((l) => { if (!l) return; setTheme(l.theme); l.onTh
 @media (max-width: 860px) {
   .topbar { padding: 0 8px; gap: 0.5rem; }
   .net-text { display: none; }
-  .menu-toggle { display: grid; }
   .nav-link span { display: none; }
   .nav-login { max-width: 7rem; }
   .scrim { display: block; position: absolute; inset: 0; z-index: 25; background: rgba(28, 33, 38, 0.3); }

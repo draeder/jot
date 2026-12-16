@@ -1,5 +1,5 @@
 <template>
-  <aside class="side" :class="{ open }" aria-label="Workspaces">
+  <aside class="side" :class="{ open, collapsed }" aria-label="Workspaces" :inert="collapsed || undefined">
     <div class="side-head">
       <h2>Workspaces</h2>
       <button class="tb" title="New workspace" aria-label="New workspace" @click="startNew"><Icon name="plus" /></button>
@@ -63,7 +63,7 @@ import Icon from './Icon.vue'
 import { createWorkspace, removeWorkspace, renameWorkspace, reorderWorkspaces, select, useJot, type SyncState } from '@/composables/useJot'
 import { MAX_NAME, type Workspace } from '@/lib/model'
 
-defineProps<{ open: boolean }>()
+defineProps<{ open: boolean; collapsed?: boolean }>()
 const emit = defineEmits<{ picked: [] }>()
 const { workspaces, currentId, syncState } = useJot()
 
@@ -131,7 +131,10 @@ function onDrop(target: string): void {
 </script>
 
 <style scoped>
-.side { width: 256px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--surface); min-height: 0; }
+.side { width: 256px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--surface); min-height: 0; overflow: hidden; transition: width 0.18s ease, border-color 0.18s ease; }
+/* Folded away on a wide screen: no width, nothing to reach by keyboard (inert). */
+.side.collapsed { width: 0; border-right-width: 0; }
+.side > * { min-width: 256px; }
 .side-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 10px 6px 16px; }
 .side-head h2 { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
 .tb { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius); color: var(--ink-2); }
