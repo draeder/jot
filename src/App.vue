@@ -74,7 +74,7 @@ import LegalPage from './components/LegalPage.vue'
 import SearchBox from './components/SearchBox.vue'
 import ShareSheet from './components/ShareSheet.vue'
 import WorkspaceList from './components/WorkspaceList.vue'
-import { hasServers, startMesh, useMesh } from './composables/useMesh'
+import { hasServers, startMesh, startRepairFromAddress, useMesh } from './composables/useMesh'
 import { initIdentity, useIdentity } from './composables/useIdentity'
 import { loadJot, openInvite, select, startSync, useJot } from './composables/useJot'
 import { parseInvite } from './lib/links'
@@ -141,6 +141,7 @@ async function openCard(ws: string, card: string): Promise<void> {
 
 /** A link to a workspace (#/join/… or #/view/…): opened, then taken out of the address. */
 async function takeInvite(): Promise<void> {
+  if (startRepairFromAddress()) { location.reload(); return }
   const invite = parseInvite(location.hash)
   if (!invite) {
     if (/^#\/(join|view)\//.test(location.hash)) notice.value = 'That link to a workspace isn’t complete: ask for it again.'

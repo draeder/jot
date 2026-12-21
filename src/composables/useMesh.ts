@@ -213,7 +213,57 @@ export const blobs: BlobStore = {
 export async function openRoom(name: string, options: { signingKeys?: { pub: string; priv: string } | null; owner?: string } = {}): Promise<PeerPigeonStorage> {
   await started
   if (!node) throw new Error('Not connected')
-  return node.openStorage(name, options)
+  const room = await node.openStorage(name, options)
+  if (repairing()) void repairRoom(name, room)
+  return room
+}
+
+// ------------------------------------------------------------------ repair (jot.ooo/#/repair)
+//
+// A room's pages store on the storage servers (what a new device reads first) could end up holding only
+// some of the room's records while marked as covering all of them, so a new device saw only those
+// (Dan's notes: 5 of 18 cards, Dec 20). Opening jot.ooo/#/repair, for ten minutes, folds every record
+// the servers hold back into each room this page opens (the account's list of workspaces, then each
+// workspace), and reloads once a room had records missing, so the workspace list and cards are read anew.
+// It only writes back records already on the servers, as any page's fold does.
+
+const REPAIR_KEY = 'jot-repair'
+const REPAIR_MS = 10 * 60_000
+
+/** #/repair in the address: repair mode for this tab for ten minutes. */
+export function startRepairFromAddress(): boolean {
+  if (location.hash !== '#/repair') return false
+  try { sessionStorage.setItem(REPAIR_KEY, JSON.stringify({ until: Date.now() + REPAIR_MS, done: [] })) } catch { /* no storage: nothing */ }
+  history.replaceState(null, '', location.pathname + location.search)
+  return true
+}
+
+function repairState(): { until: number; done: string[] } | null {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(REPAIR_KEY) ?? 'null') as { until: number; done: string[] } | null
+    return s && s.until > Date.now() ? s : null
+  } catch { return null }
+}
+const repairing = () => !!repairState()
+
+type Foldable = { serverCount(): number; pagesSeen?: Record<string, number>; foldNow?: (force: boolean) => Promise<number | null> }
+
+async function repairRoom(name: string, room: PeerPigeonStorage): Promise<void> {
+  const state = repairState()
+  if (!state || state.done.includes(name)) return
+  const r = room as unknown as Foldable
+  // The room's servers, linked (a fold needs them): up to a minute.
+  for (let i = 0; i < 120 && r.serverCount() === 0; i++) await new Promise((ok) => setTimeout(ok, 500))
+  if (r.serverCount() === 0 || typeof r.foldNow !== 'function') { console.warn('jot repair: no storage server for a room'); return }
+  r.pagesSeen = {}
+  const folded = await r.foldNow(true).catch((e: Error) => { console.warn('jot repair:', e?.message ?? e); return null })
+  const now = repairState()
+  if (now) {
+    now.done.push(name)
+    try { sessionStorage.setItem(REPAIR_KEY, JSON.stringify(now)) } catch { /* not kept */ }
+  }
+  console.info(`jot repair: ${folded ?? 0} records folded back into a room`)
+  if (folded) location.reload()
 }
 
 const listeners = new Set<(data: unknown) => void>()
