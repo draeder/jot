@@ -27,7 +27,7 @@
     "@tiptap/pm": "^3.35.0",
     "@tiptap/starter-kit": "^3.35.0",
     "@tiptap/vue-3": "^3.35.0",
-    "freertc": "github:PeerPigeon/freertc#468aec3",
+    "freertc": "github:PeerPigeon/freertc#af9527e",
     "lowlight": "^3.3.0",
     "peerpigeon": "https://codeload.github.com/PeerPigeon/PeerPigeon/tar.gz/e894435e55bc549b9325dc056d06b7752b87057b",
     "pigeonidp": "https://codeload.github.com/PeerPigeon/PigeonIdP/tar.gz/3b4029a840f797a97a9b1ab828cc573982b518f9",
