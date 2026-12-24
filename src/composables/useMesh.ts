@@ -8,7 +8,11 @@ import { PeerPigeonNode, type PeerPigeonKeyPair, type PeerPigeonStorage } from '
 import { PREFIX } from '@/lib/model'
 import type { BlobStore } from '@/lib/media'
 
-export const DEFAULT_SIGNALING_URLS = ['wss://peer.ooo/ws']
+// peer.ooo, then the mini's relay (Dan's PigeonStack, open port). Dec 24: Cloudflare's daily limit
+// (error 1027) refused every cloud relay, and with peer.ooo alone Jot reached no relay, so no storage
+// server and no other device; with the mini after it, a page that peer.ooo refuses registers there and
+// finds the others (FreeRTC spec §13: local relays federate, cloud relays only introduce).
+export const DEFAULT_SIGNALING_URLS = ['wss://peer.ooo/ws', 'wss://ef0d4c0a988ec0d2.decentralize.ooo:8443/ws']
 
 /**
  * The relays to start from: ?signal=<ws url>[,<ws url>…] in the page's address (a local relay, say), else
@@ -69,7 +73,16 @@ export function startMesh(network = 'global', urls: string[] = signalingUrls()):
   node = n
   // For looking at a running page from the console; read-only by intent.
   ;(globalThis as Record<string, unknown>).__jot = { node: n }
-  n.on('ready', () => { connected.value = true; refresh() })
+  // Connected means a relay took this page, or another device is linked: not just that the node started
+  // (Dec 24: it said Connected while it reached no relay, and nothing arrived).
+  const mesh = n.mesh as unknown as { on?: (event: string, f: () => void) => void }
+  mesh.on?.('signaling:connected', () => { signalUp = true; signalDownSince = 0; connected.value = true; refresh() })
+  mesh.on?.('signaling:disconnected', () => {
+    signalUp = false
+    signalDownSince ||= Date.now()
+    connected.value = (n.getConnectedPeers?.().length ?? 0) > 0
+    refresh()
+  })
   n.on('peerConnected', () => { connected.value = true; refresh() })
   n.on('peerDisconnected', () => refresh())
   n.on('error', (err: Error) => console.warn('PeerPigeon:', err?.message ?? err))
@@ -80,9 +93,8 @@ export function startMesh(network = 'global', urls: string[] = signalingUrls()):
   started = n.start().then(() => {
     // Signed in before the mesh was up: sign as the account from the start.
     if (accountKeys) n.storage?.signAs(accountKeys)
-    signalUp = true
-    signalDownSince = 0
-    connected.value = true
+    // Started is not connected: signaling:connected (above) says when a relay took this page.
+    if (!signalUp) signalDownSince ||= Date.now()
     refresh()
   }).catch((err: unknown) => {
     error.value = err instanceof Error ? err.message : String(err)
