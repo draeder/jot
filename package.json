@@ -10,7 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "vite build && npx wrangler@4 deploy && npm run mesh:publish",
-    "mesh:publish": "vite build --mode loft && node ../Loft-dev/spa/publish.mjs --dir dist-loft --config pigeonapp.json --signal wss://decentralize.ooo/ws || echo 'Not published to the mesh this time: Jot in Loft stays on its last version.'",
+    "mesh:publish": "vite build --mode loft && node ../Loft/spa/publish.mjs --dir dist-loft --config pigeonapp.json --signal wss://decentralize.ooo/ws,wss://peer.ooo/ws || { echo 'Not published to the mesh this time: Jot in Loft stays on its last version. Try again: npm run mesh:publish'; exit 1; }",
     "typecheck": "vue-tsc --noEmit",
     "test": "node --test --import tsx tests/*.test.ts"
   },
