@@ -3,6 +3,7 @@
  * page, in the room 'jot' / 'global'. Notes are not kept in that room: each workspace has a room of its
  * own on the storage servers (openRoom, lib/links.ts), and pictures are blobs there.
  */
+import { signingOf } from './signing'
 import { ref } from 'vue'
 import { PeerPigeonNode, type PeerPigeonKeyPair, type PeerPigeonStorage } from 'peerpigeon'
 import { PREFIX } from '@/lib/model'
@@ -39,7 +40,7 @@ const relay = ref('')
 
 let node: PeerPigeonNode | null = null
 let started: Promise<void> | null = null
-let accountKeys: { pub: string; priv: string } | null = null
+let accountKeys: { pub: string; priv: string; qpub?: string; qpriv?: string } | null = null
 let timer: ReturnType<typeof setInterval> | null = null
 
 const refresh = () => {
@@ -199,8 +200,8 @@ export async function browserKeys(): Promise<Keys | null> {
 }
 
 /** Sign what this page writes as an account (after signing in); null: as this browser again. */
-export function signAs(keys: { pub: string; priv: string } | null): void {
-  accountKeys = keys?.pub && keys?.priv ? { pub: keys.pub, priv: keys.priv } : null
+export function signAs(keys: { pub: string; priv: string; qpub?: string; qpriv?: string } | null): void {
+  accountKeys = keys?.pub && keys?.priv ? signingOf(keys) : null
   node?.storage?.signAs(accountKeys)
 }
 
@@ -222,7 +223,7 @@ export const blobs: BlobStore = {
  * A room of its own on the storage servers (lib/links.ts names them). signingKeys: who signs what is
  * written there (an account's keys; by default this browser's). owner: only that key may write it.
  */
-export async function openRoom(name: string, options: { signingKeys?: { pub: string; priv: string } | null; owner?: string } = {}): Promise<PeerPigeonStorage> {
+export async function openRoom(name: string, options: { signingKeys?: { pub: string; priv: string; qpub?: string; qpriv?: string } | null; owner?: string; proofs?: 'transition' | 'required'; qpubOf?: (pub: string) => string | null } = {}): Promise<PeerPigeonStorage> {
   await started
   if (!node) throw new Error('Not connected')
   const room = await node.openStorage(name, options)

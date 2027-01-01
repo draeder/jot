@@ -47,9 +47,11 @@ declare module 'pigeonidp/accounts' {
     put(space: string, key: string, value: unknown, options?: { waitForServers?: boolean }): Promise<unknown>
     close?(): Promise<void>
   }
-  export function createAccountStore(options: { open: (room: string, options: { owner?: string; signingKeys?: { pub: string; priv: string } | null }) => Promise<AccountRoom>; timeoutMs?: number }): {
+  export function createAccountStore(options: { open: (room: string, options: { owner?: string; signingKeys?: { pub: string; priv: string; qpub?: string; qpriv?: string } | null; proofs?: 'transition' | 'required'; qpubOf?: (pub: string) => string | null }) => Promise<AccountRoom>; timeoutMs?: number }): {
     find(namespace: string, alias: string, options?: { waitMs?: number }): Promise<AccountRecord | null>
-    publish(record: AccountRecord, keys?: KeyPair | { pub: string; priv: string } | null): Promise<'ok' | 'taken'>
+    publish(record: AccountRecord, keys?: KeyPair | { pub: string; priv: string; qpub?: string; qpriv?: string } | null): Promise<'ok' | 'taken'>
+    /** Spec §11.4: lists what the servers hold of the account; never throws. */
+    cover(account: AccountRecord, keys: object): Promise<{ record: string; passkeys: string; settings: string; restored: boolean; error: Error | null }>
     close(): Promise<void>
   }
 }

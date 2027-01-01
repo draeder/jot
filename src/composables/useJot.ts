@@ -10,6 +10,7 @@
  * own, so every device it signs in on has them. A published workspace is copied, by its publisher, to a
  * read-only room only their key writes.
  */
+import { signingOf } from './signing'
 import { computed, ref, shallowRef, triggerRef, watch } from 'vue'
 import type { PeerPigeonStorage } from 'peerpigeon'
 import { local, legacyNotes } from '@/lib/local'
@@ -45,7 +46,7 @@ const byId = <T extends { id: string }>(list: T[], id: string) => list.find((x) 
 
 const { account, keys } = useIdentity()
 /** Who signs what this page writes: the account's keys, else this browser's (undefined: the rooms' default). */
-const signing = () => (account.value ? { pub: account.value.keys.pub, priv: account.value.keys.priv } : undefined)
+const signing = () => (account.value ? signingOf(account.value.keys) : undefined)
 
 // ------------------------------------------------------------------ this browser's copy
 
@@ -452,7 +453,7 @@ class Index {
   private get other(): Index | null { return this.loft ? index : loftIndex }
   private listener = (e: Change) => { if (e.origin === 'remote' && e.space === 'public') void this.remote(e) }
 
-  async start(k: { pub: string; priv: string }): Promise<void> {
+  async start(k: { pub: string; priv: string; qpub?: string; qpriv?: string }): Promise<void> {
     try {
       this.room = await openRoom(await indexRoom(k.priv), { owner: k.pub, signingKeys: k })
       if (this.closed) { await this.close(); return }

@@ -78,7 +78,7 @@ const ready = ref(false)
 
 // Accounts live on the storage servers (pigeonidp/accounts), not on relays: any app finds any account,
 // whatever relay it is on, and a name belongs to the key that claimed it first.
-const accounts = createAccountStore({ open: (room: string, options: { owner?: string; signingKeys?: { pub: string; priv: string } | null }) => openRoom(room, options) })
+const accounts = createAccountStore({ open: (room: string, options: { owner?: string; signingKeys?: { pub: string; priv: string; qpub?: string; qpriv?: string } | null }) => openRoom(room, options) })
 
 /** Keep a record on the storage servers (with the account's keys, newer versions too). 'taken': the name is another key's. */
 async function publishRecord(record: AccountRecord, k: Keys | null = null): Promise<'ok' | 'taken'> {
@@ -92,11 +92,27 @@ async function findRecord(alias: string, waitMs = 0): Promise<AccountRecord | nu
 
 const coded = (message: string, code: string) => Object.assign(new Error(message), { code })
 
+/**
+ * Puts what the storage servers hold of this account (its record, passkeys and notification settings) in the list
+ * its post-quantum key signs (PigeonIdP spec §11.4): after signing in, and when the page opens signed in. Later than
+ * the page's own start, and never in its way: what fails is done the next time.
+ */
+function coverAccount(alias: string, k: Keys): void {
+  setTimeout(() => {
+    void (async () => {
+      if (account.value?.keys.pub !== k.pub || !k.qpriv) return
+      const record = await accounts.find(NAMESPACE, alias, { waitMs: 15000 })
+      if (record?.pub === k.pub && account.value?.keys.pub === k.pub) await accounts.cover(record, k)
+    })().catch(() => {})
+  }, 8000)
+}
+
 function signIn(alias: string, k: Keys): void {
   account.value = { alias, keys: k }
   signAs(k)
   try { localStorage.setItem('jot:username', alias) } catch { /* not kept */ }
   void keepSession({ alias, keys: k }).catch((e) => console.warn('Could not keep the session:', e))
+  coverAccount(alias, k)
 }
 
 /**
@@ -123,6 +139,7 @@ export async function initIdentity(): Promise<void> {
   if (session?.alias && session.keys?.pub && session.keys.priv) {
     account.value = session
     signAs(session.keys)
+    coverAccount(session.alias, session.keys)
   }
   browser.value = await browserKeys()
   ready.value = true
